@@ -1,0 +1,10 @@
+{
+  "result": "PASS",
+  "rows": 24,
+  "columns": 8,
+  "pointsAndBaselinesEqualIndependentPublicSmoke": true,
+  "source": "simulator",
+  "origin": "2026-12-05T21:00:00.000Z",
+  "generatedAt": "2026-12-05T21:50:29.619Z",
+  "sameOriginDeterminism": true
+}

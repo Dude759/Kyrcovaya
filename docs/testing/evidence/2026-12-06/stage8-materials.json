@@ -1,0 +1,47 @@
+{
+  "applicationCommit": "2edc5c1f5af7cd4aa8de5340bc4cd4a208273263",
+  "date": "2026-12-06",
+  "files": [
+    {
+      "name": "Энерготранспорт_Демонстрация_Stage8.mp4",
+      "bytes": 5142642,
+      "sha256": "2f25337fac0e5a6dd9cf2963f4e8d7bdcadeffc268edd24e9a4264231896a09b"
+    },
+    {
+      "name": "Энерготранспорт_Курсовой_проект_Stage8.docx",
+      "bytes": 5490229,
+      "sha256": "bbf32012190d830c542e25785909ad9851285c98169a79d81c2f21c51755b27c"
+    },
+    {
+      "name": "Энерготранспорт_Курсовой_проект_Stage8.pdf",
+      "bytes": 3476469,
+      "sha256": "57f10081523db05c65cd250e345c157cabe95dc000017fcd0c1e617d93d32e7d"
+    },
+    {
+      "name": "Энерготранспорт_Презентация_Stage8.pptx",
+      "bytes": 2475877,
+      "sha256": "7e290bfe08b35db4d40d05c635b0e429dd6ae482f17ea6d0d5b7ff6dc384dde4"
+    }
+  ],
+  "presentation": {
+    "slides": 25,
+    "packageAndLayout": "PASS",
+    "finalImport": "PASS",
+    "nativePowerPointExecution": false
+  },
+  "coursework": {
+    "pages": 91,
+    "tocEntries": 47,
+    "nativeWordPdfExport": true,
+    "review": "all 91 pages rendered and reviewed; final image aspect fixed; all 47 TOC references rechecked"
+  },
+  "video": {
+    "seconds": 99,
+    "width": 1920,
+    "height": 1080,
+    "audioTracks": 0,
+    "fullDecode": "PASS",
+    "browserPlayback": "PASS"
+  },
+  "limitations": "Dynamic inference uses isolated simulator, historical metrics stay synthetic, actual remains NEEDS_MORE_DATA; no quality claim for actual network."
+}
