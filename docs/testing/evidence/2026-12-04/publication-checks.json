@@ -1,0 +1,22 @@
+{
+  "result": "PASS",
+  "csv": {
+    "rows": 24,
+    "columns": 8,
+    "allPointsEqualTrustedBundle": true
+  },
+  "http": [
+    {
+      "url": "https://energotransport-api-dude759.onrender.com/health",
+      "status": 200
+    },
+    {
+      "url": "https://energotransport-api-dude759.onrender.com/ready",
+      "status": 200
+    },
+    {
+      "url": "https://dude759.github.io/Kyrcovaya/",
+      "status": 200
+    }
+  ]
+}

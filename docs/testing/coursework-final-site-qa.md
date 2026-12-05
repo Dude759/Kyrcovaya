@@ -1,6 +1,6 @@
 # Финальный аудит сайта и ML — 4–5 декабря 2026 года
 
-Локальная приёмка и браузерный сценарий опубликованной базовой версии: **PASS**. Публикация исправлений на момент этого commit: **PENDING**. Итоговый merge SHA, CI, Render, Pages и повторный публичный smoke фиксируются в описании PR этой ветки после публикации. До этого общий аудит не считается закрытым.
+Итог: **PASS**, публичная браузерная приёмка исправлений завершена 5 декабря 2026 года. Проверенный application commit: `d3e9c573a637be404aaf4be3ab76babb213fa9bf`, [PR №23](https://github.com/Dude759/Kyrcovaya/pull/23). Этот протокол дополняется после приёмки отдельным изменением документации; он фиксирует фактически проверенную версию приложения.
 
 ## Исходное состояние
 
@@ -45,7 +45,17 @@ API-маршруты имеют префикс /api, UI использует has
 | Завершённая зарядка | Расчёт, тестовый возврат, reload, 320 px | Раздельно предоплата, итог энергии и подтверждённый возврат | PASS | [Завершение](evidence/2026-12-04/charging-completed.png), [320 px](evidence/2026-12-04/charging-320.png) |
 | QA-станция и порт | Архивировать после окончания интервала | История сохранена, новые брони недоступны | PASS 5 декабря | UI после reload — «Архив»; read-only SQL archived_at IS NOT NULL для обоих |
 | Native Chrome 158.0.8127.108 | Вход, actual, synthetic, график | Те же данные независимо от IAB | PASS | [Actual](evidence/2026-12-04/chrome-actual.png), [synthetic](evidence/2026-12-04/chrome-synthetic.png), [график](evidence/2026-12-04/chrome-graph.png) |
-| Новая публичная версия | Скачать CSV, сверить main/Render/Pages | 24 UTC строки с provenance, единый SHA | PENDING на момент commit | Итоговая приёмка в PR |
+| Новая публичная версия | Скачать CSV, сверить main/Render/Pages | 24 UTC строки с provenance, единый SHA | PASS | [Исправленный CSV](evidence/2026-12-04/forecast-after.csv), [проверки](evidence/2026-12-04/publication-checks.json); SHA и workflow ниже |
+
+## Публичная приёмка исправлений
+
+- PR №23: push и pull_request backend/frontend CI — success. На merge SHA `d3e9c573a637be404aaf4be3ab76babb213fa9bf` также success: [Backend 47515296147](https://github.com/Dude759/Kyrcovaya/actions/runs/47515296147), [Frontend 47515296196](https://github.com/Dude759/Kyrcovaya/actions/runs/47515296196), [Pages 47515296126](https://github.com/Dude759/Kyrcovaya/actions/runs/47515296126).
+- Render автоматически выполнил deploy `dep-dc9ve8k9v7es73f7fo6g`, trigger `new_commit`, статус live, commit совпадает с main и Pages. Health/ready/Pages повторно HTTP 200.
+- Публичный ML API smoke: **6/6 PASS**, actual NEEDS_MORE_DATA/null, 24 historical RF точки и metrics совпадают с доверенным bundle, границы ролей и повторный вход сохранены.
+- В настоящем браузере после обновления опубликованной страницы скачан forecast-after.csv. Все 24 строки, 8 столбцов, UTC timestamps, provenance и nullable baseline сверены с неизменённым bundle. Первый UTC час — 2026-05-02T01:00:00Z, последний — 2026-05-03T00:00:00Z.
+- Reload сохраняет URL forecast=demo, origin и версию RF. Новый текст мониторинга виден. [ML на 320 px](evidence/2026-12-04/ml-published-320.png): innerWidth 320, scrollWidth 305.
+- Повторный вход собственным QA-водителем после публикации: история и архивная станция сохранены, завершённая сессия показывает 1.016 кВт⋅ч, 18.29 ₽ и подтверждённый возврат 110.41 ₽. Уточнённый текст о реальной энергосистеме виден. Reload и [320 px](evidence/2026-12-04/charging-published-320.png) — PASS, scrollWidth 305. Новая оплата для повторного smoke не создавалась.
+- После приёмки read-only SQL: 0 незавершённых сессий, 0 pending/submitted power commands, dispatch OFF, QA refund succeeded. Блокеров в проверенном объёме не осталось. Ограничения реального оборудования, платежей, данных ML и браузерного покрытия перечислены ниже.
 
 Перехват Fetch использовался только в проверяемой вкладке: имитировался ответ 503, UI показывал сетевую ошибку и сохранял предыдущий результат. Это не доказательство точного backend HTTP-кода: настоящий 503 отдельно проверен FCT06. Сервис в Render не отключался.
 
