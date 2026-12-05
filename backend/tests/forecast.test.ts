@@ -84,7 +84,9 @@ after(async () => {
   await admin.end();
 });
 
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, rmdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   readForecastBundle,
   verifyForecastBundle,
@@ -298,4 +300,48 @@ test("FCT05: informational reads do not affect dispatch, sessions, payments, set
     );
   }
   assert.deepEqual(await snapshot(), before);
+});
+
+test("FCT06: missing trusted artifact returns 503 while actual readiness remains available", async () => {
+  const originalDirectory = process.cwd();
+  const emptyDirectory = await mkdtemp(
+    join(tmpdir(), "coursework-forecast-qa-"),
+  );
+  try {
+    process.chdir(emptyDirectory);
+    const unavailable = await request(
+      "/api/operator/forecast/demo",
+      "GET",
+      undefined,
+      operator.token,
+    );
+    assert.equal(unavailable.status, 503);
+    assert.equal(
+      unavailable.data.message,
+      "Доверенный артефакт прогноза недоступен.",
+    );
+    const actual = await request(
+      "/api/operator/forecast",
+      "GET",
+      undefined,
+      operator.token,
+    );
+    assert.equal(actual.status, 200);
+    assert.equal(actual.data.forecast, null);
+    assert.equal(actual.data.readiness, "NEEDS_MORE_DATA");
+  } finally {
+    process.chdir(originalDirectory);
+    await rmdir(emptyDirectory);
+  }
+  assert.equal(
+    (
+      await request(
+        "/api/operator/forecast/demo",
+        "GET",
+        undefined,
+        operator.token,
+      )
+    ).status,
+    200,
+  );
 });

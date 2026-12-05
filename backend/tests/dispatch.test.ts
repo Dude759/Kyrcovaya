@@ -453,7 +453,7 @@ test("D03: adapter closes old-power interval at effective_at and preserves integ
 test("D04: delayed command remains pending, reports transient excess and blocks starts; no premature acknowledgement", async () => {
   const [s] = await pair();
   await pool.query(
-    "UPDATE simulator_devices SET command_delay_ms=300 WHERE connector_id=(SELECT connector_id FROM charging_sessions WHERE id=$1)",
+    "UPDATE simulator_devices SET command_delay_ms=10000 WHERE connector_id=(SELECT connector_id FROM charging_sessions WHERE id=$1)",
     [s.id],
   );
   await scenario("deep_deficit");
@@ -464,7 +464,15 @@ test("D04: delayed command remains pending, reports transient excess and blocks 
   const view = (await op("/power/dispatch")).data;
   assert.equal(view.withinBudget, false);
   assert.equal(view.status, "degraded");
-  await delay(330);
+  // Use the persisted PostgreSQL deadline. A 300ms fixture could elapse during
+  // dispatch itself on a busy machine, before the pending-state assertion.
+  const { remainingMs } = (
+    await pool.query(
+      'SELECT GREATEST(0,EXTRACT(EPOCH FROM (ready_at-clock_timestamp()))*1000)::float8 AS "remainingMs" FROM power_commands WHERE id=$1',
+      [c.id],
+    )
+  ).rows[0];
+  await delay(Math.ceil(remainingMs) + 30);
   await dispatch();
   assert.equal((await latest(s)).status, "acknowledged");
 });
