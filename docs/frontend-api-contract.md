@@ -210,3 +210,25 @@ UTC target end origin+h; baseline null не дорисовывается. Без
 нового job нет. Actual workspace.forecast=null. URL forecast=demo восстанавливает
 явно открытый пример после reload; relogin читает тот же серверный run. Error не
 заменяет ответ mock. Нет ML управления Grid/доверительной полосы/процента точности.
+
+## Stage 8 — HTTP Simulator Forecast
+
+GET `/operator/forecast/simulator` возвращает последний сохранённый результат
+своей организации `{status:ready,runId,forecast}`, либо not_calculated/null.
+POST того же пути принимает strict `{}` или `{origin}` и действительно вычисляет
+24 значения в Node по экспортированной обученной RF. Origin по умолчанию — текущая
+UTC граница часа PostgreSQL, явно выбранный допускается за предыдущие 24 часа.
+Будущий origin и пользовательские признаки/путь модели запрещены.
+
+Forecast: source=simulator, mode=dynamic_inference, quality=simulator_experiment_only,
+modelVersion, scenarioVersion, inputHash, modelHash, origin, generatedAt,
+history{firstEnd,lastEnd,hours,complete,partial,missing,confirmedIdleHours},
+24 points{h,time,powerKw,lastKw,weeklyKw}. Это отдельная воспроизводимая виртуальная
+сеть, не история текущих зарядок. КВт средней мощности, time — конец интервала UTC.
+При одинаковом origin/истории значения повторяются; дата расчёта/runId новые.
+После reload читается GET, новый POST выполняется кнопкой. Ошибка сохраняет прежний
+результат с предупреждением. GET demo продолжает автоматически показывать исторический
+эксперимент. GET actual и workspace.forecast не подменяются режимом simulator.
+Ошибки: 400 strict JSON/query/origin, 401/403 доступ, 422 недостаточная история
+сценария, 429 лимит 12 расчётов/мин/оператор, 503 trusted model/history.
+[Протокол](testing/stage8-dynamic-forecast.md), [OpenAPI](../backend/openapi/forecast.json).

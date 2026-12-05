@@ -1,6 +1,6 @@
 # Архитектура «Энерготранспорта»
 
-Версия 1.5, Stage 6B. Реализованы Foundation, paid bookings, server simulator charging/settlement, операторский CRUD/мониторинг и Grid Dispatch. ML — обученный synthetic RF с offline historical replay; actual NEEDS_MORE_DATA. Публичное состояние 6B подтверждается release PR и [протоколом](testing/ml-model-results.md). Целевые компоненты ниже следует отличать от реализованных этапов.
+Версия 1.6, Stage 8. Реализованы Foundation, paid bookings, server simulator charging/settlement, операторский CRUD/мониторинг и Grid Dispatch. ML сохраняет обученный synthetic RF и historical replay; добавлен отдельный динамический inference на изолированном учебном симуляторе в Node.js. Actual остаётся NEEDS_MORE_DATA. [Приёмка Stage 8](testing/stage8-dynamic-forecast.md). Целевые компоненты ниже следует отличать от реализованных этапов.
 
 ## Компоненты и размещение
 
@@ -165,3 +165,19 @@ forecast_runs/load_predictions только своей org. GET actual: NEEDS_MO
 Python→Node; ONNX A изучен, не валидирован. Render build/start/runtime не изменены.
 Нет будущих Grid/сессий или вызова setPower. Идеи выше о погоде/лимитах/станции
 не входят в текущие28 признаков без as-of доказательства. [Метрики/ограничения](testing/ml-model-results.md).
+
+## Stage 8 — дополнительный динамический режим
+
+Версионированный tree JSON (64 дерева + train-only imputer), проверяемый SHA256,
+float32 вход и Node interpreter вычисляют новые 24 горизонта. Паритет с Python
+проверяется на validation/test, порогах деревьев и simulator features в Linux/Windows CI.
+Модель не переобучается и не загружается из пользовательских файлов.
+
+Изолированный simulator строит 336 закрытых часов до origin, сохраняет их в
+ml_simulator_hours; подтверждённый простой имеет полное виртуальное покрытие,
+пропуски остаются null. Это ретроспективный учебный сценарий, не backfill текущих
+сессий. Раздельные часы/результаты своей организации сохраняются в PostgreSQL.
+Advisory lock ml-simulator:org не входит в граф блокировок денег/зарядок/dispatch.
+POST /forecast/simulator атомарно сохраняет новый run; GET читает последний.
+Historical demo и actual readiness продолжают работать независимо. Подробности
+as-of, доступности в логическом времени и ограничений — в протоколе Stage 8.

@@ -112,11 +112,22 @@ export type NetworkEvent = {
   severity: "info" | "warning" | "danger";
 };
 export type Forecast = {
-  source: "demo" | "model" | "synthetic" | "actual";
+  source: "demo" | "model" | "synthetic" | "actual" | "simulator";
   generatedAt: string;
   origin?: string;
   modelVersion?: string;
-  mode?: "historical_replay";
+  mode?: "historical_replay" | "dynamic_inference";
+  inputHash?: string;
+  scenarioVersion?: string;
+  history?: {
+    firstEnd: string;
+    lastEnd: string;
+    hours: number;
+    complete: number;
+    partial: number;
+    missing: number;
+    confirmedIdleHours: number;
+  };
   quality?: string;
   metrics?: { validation: ForecastMetrics; test: ForecastMetrics };
   points: {

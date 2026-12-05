@@ -2,15 +2,16 @@ name: ML readiness checks
 on:
   push:
     branches: [main, 'codex/**']
-    paths: ['ml/**', '.github/workflows/ml.yml']
+    paths: ['ml/**', 'backend/assets/forest-v1.json', 'backend/src/modules/operator/forest*.ts', 'backend/src/modules/operator/simulator-history.ts', 'backend/scripts/forest-parity.mjs', '.github/workflows/ml.yml']
   pull_request:
-    paths: ['ml/**', '.github/workflows/ml.yml']
+    paths: ['ml/**', 'backend/assets/forest-v1.json', 'backend/src/modules/operator/forest*.ts', 'backend/src/modules/operator/simulator-history.ts', 'backend/scripts/forest-parity.mjs', '.github/workflows/ml.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   readiness:
-    runs-on: ubuntu-latest
+    # Python 3.14.5 is pinned by the trusted model manifest; available on 24.04.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: ml
@@ -19,6 +20,9 @@ jobs:
       - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
         with:
           python-version: '3.14.5'
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
       - run: python -m readiness prepare
       - run: "python -m pip install --only-binary=:all: -r requirements-model.txt"
       - run: python -m unittest discover -s tests -v
@@ -27,7 +31,7 @@ jobs:
   model:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -37,12 +41,16 @@ jobs:
       - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c
         with:
           python-version: '3.14.5'
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
       - run: "python -m pip install --only-binary=:all: -r requirements-model.txt"
       - run: python -m model.train verify --retrain
+      - run: python -m model.export_node
       - run: python -m unittest discover -s tests -v
       - name: Preserve versioned trusted model and metrics
         uses: actions/upload-artifact@v4
         with:
           name: rf-synthetic-v1-${{ matrix.os }}
           path: ml/models/rf-v1
-      - run: git diff --exit-code -- models results
+      - run: git diff --exit-code -- models results ../backend/assets/forest-v1.json ../backend/src/modules/operator/forest-trust.ts

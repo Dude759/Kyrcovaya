@@ -1,5 +1,6 @@
 import { gridRoutes } from "./modules/operator/grid.js";
 import { forecastRoutes } from "./modules/operator/forecast.js";
+import { simulatorForecastRoutes } from "./modules/operator/simulator-forecast.js";
 import { dispatchRoutes } from "./modules/sessions/power.js";
 import express from "express";
 import cors from "cors";
@@ -103,6 +104,7 @@ export function createApp(
   app.use(
     "/api/operator",
     forecastRoutes(pool),
+    simulatorForecastRoutes(pool),
     gridRoutes(pool, config.GRID_FRESHNESS_SECONDS ?? 60),
     dispatchRoutes(pool, config.GRID_FRESHNESS_SECONDS ?? 60),
     monitoringRoutes(pool),
