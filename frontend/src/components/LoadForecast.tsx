@@ -27,7 +27,9 @@ export function LoadForecast({
       </section>
     );
   const points = forecast.points;
-  const experiment = forecast.source === "synthetic";
+  const historical = forecast.source === "synthetic";
+  const simulator = forecast.source === "simulator";
+  const experiment = historical || simulator;
   const max =
     Math.max(
       experiment ? 1 : 1000,
@@ -44,13 +46,15 @@ export function LoadForecast({
         <div>
           <h2>Прогноз нагрузки · 24 часа</h2>
           <p>
-            {experiment
+            {historical
               ? `Synthetic · исторический replay · ${forecast.modelVersion}`
-              : forecast.source === "demo"
-                ? "Демонстрационный сценарий. ML-модель пока не подключена."
-                : `Расчёт модели от ${dateTime(forecast.generatedAt)}`}
+              : simulator
+                ? `Simulator · динамический inference · ${forecast.modelVersion}`
+                : forecast.source === "demo"
+                  ? "Демонстрационный сценарий. ML-модель пока не подключена."
+                  : `Расчёт модели от ${dateTime(forecast.generatedAt)}`}
           </p>
-          {experiment && (
+          {historical && (
             <>
               <p>
                 Origin: {forecast.origin} · Расчёт Python:{" "}
@@ -59,6 +63,22 @@ export function LoadForecast({
               <p>
                 24 следующих часа относительно исторического origin, не прогноз
                 на сегодня. Качество: {forecast.quality}.
+              </p>
+            </>
+          )}
+          {simulator && (
+            <>
+              <p>
+                Origin (UTC): {forecast.origin} · Рассчитан (UTC):{" "}
+                {forecast.generatedAt}
+              </p>
+              <p>
+                Горизонт: 24 часа после origin. Источник — учебный симулятор;
+                результат не задаёт мощность оборудованию.
+              </p>
+              <p>
+                Средняя мощность за час, кВт. Метка времени — конец часового
+                интервала.
               </p>
             </>
           )}
@@ -126,7 +146,7 @@ export function LoadForecast({
           className="forecast-chart"
           viewBox="0 0 910 218"
           role="img"
-          aria-label={`Прогноз нагрузки на сутки${experiment ? " · исторический synthetic" : ""}. Пик ${experiment ? peak.powerKw.toFixed(2) + " кВт" : (peak.powerKw / 1000).toFixed(2) + " МВт"} в ${hourLabel(peak.time)}.`}
+          aria-label={`Прогноз нагрузки на сутки${historical ? " · исторический synthetic" : simulator ? " · динамический simulator" : ""}. Пик ${experiment ? peak.powerKw.toFixed(2) + " кВт" : (peak.powerKw / 1000).toFixed(2) + " МВт"} в ${hourLabel(peak.time)}.`}
         >
           {[0, 1, 2, 3].map((i) => {
             const value = (max / 3) * i;

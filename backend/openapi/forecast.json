@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Энерготранспорт — Forecast",
-    "version": "0.11.0",
-    "description": "Operator-only historical synthetic replay; actual remains NEEDS_MORE_DATA; no dynamic inference or dispatch."
+    "version": "0.12.0",
+    "description": "Operator-only dynamic inference of the verified trained RandomForest on an isolated hourly teaching simulator. Actual remains NEEDS_MORE_DATA; immutable historical experiment preserved. Never controls dispatch or billing."
   },
   "servers": [
     {
@@ -479,6 +479,142 @@
             }
           }
         }
+      },
+      "SimulatorForecast": {
+        "type": "object",
+        "required": [
+          "source",
+          "mode",
+          "quality",
+          "modelVersion",
+          "scenarioVersion",
+          "origin",
+          "generatedAt",
+          "inputHash",
+          "modelHash",
+          "history",
+          "points"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "const": "simulator"
+          },
+          "mode": {
+            "const": "dynamic_inference"
+          },
+          "quality": {
+            "const": "simulator_experiment_only"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "scenarioVersion": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "inputHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "modelHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "history": {
+            "type": "object",
+            "description": "336 closed virtual network hours including full-coverage idle. This is reproducible retrospective scenario history, not live charging telemetry. Missing/partial load stays null. Logical available_at is the simulated hour end; created_at records wall-clock persistence.",
+            "properties": {
+              "hours": {
+                "const": 336
+              },
+              "firstEnd": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "lastEnd": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "complete": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "partial": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "missing": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "confirmedIdleHours": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "points": {
+            "type": "array",
+            "minItems": 24,
+            "maxItems": 24,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "h",
+                "time",
+                "powerKw",
+                "lastKw",
+                "weeklyKw"
+              ],
+              "properties": {
+                "h": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 24
+                },
+                "time": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "powerKw": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "lastKw": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "weeklyKw": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -554,7 +690,7 @@
         }
       },
       "post": {
-        "summary": "Unsupported in offline replay architecture",
+        "summary": "Actual inference remains unavailable; use separate simulator endpoint",
         "responses": {
           "401": {
             "description": "Bearer required"
@@ -563,7 +699,7 @@
             "description": "Operator required"
           },
           "501": {
-            "description": "New Python calculation requires reviewed versioned artifact; nothing enqueued"
+            "description": "Actual data remains insufficient; dynamic teaching mode is POST /operator/forecast/simulator"
           }
         }
       }
@@ -620,6 +756,132 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/operator/forecast/simulator": {
+      "get": {
+        "summary": "Latest persisted simulator forecast of own organization; does not calculate",
+        "responses": {
+          "200": {
+            "description": "Ready snapshot or not_calculated with forecast null",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "status",
+                        "runId",
+                        "forecast"
+                      ],
+                      "properties": {
+                        "status": {
+                          "const": "ready"
+                        },
+                        "runId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "forecast": {
+                          "$ref": "#/components/schemas/SimulatorForecast"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "const": "not_calculated"
+                        },
+                        "forecast": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Operator required"
+          },
+          "400": {
+            "description": "Strict JSON/query, no price/features/model path accepted; origin must be a closed UTC hour within previous 24h, never future."
+          }
+        }
+      },
+      "post": {
+        "summary": "Compute and persist 24 new RF horizons on closed simulator history, independently of live sessions",
+        "description": "Default origin is current PostgreSQL UTC hour floor. Same origin/version/history yields identical points and inputHash, but a new runId/generatedAt. History and snapshot commit atomically. No inference jobs, Python runtime, retraining, financial or Grid actions.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "origin": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A freshly computed run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "runId",
+                    "forecast"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ready"
+                    },
+                    "runId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "forecast": {
+                      "$ref": "#/components/schemas/SimulatorForecast"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Strict JSON/query, no price/features/model path accepted; origin must be a closed UTC hour within previous 24h, never future."
+          },
+          "401": {
+            "description": "Bearer required"
+          },
+          "403": {
+            "description": "Operator required"
+          },
+          "422": {
+            "description": "NEEDS_MORE_DATA in the independent simulator; no fabricated result"
+          },
+          "429": {
+            "description": "12 calculation requests per authenticated operator per minute"
+          },
+          "503": {
+            "description": "Trusted tree artifact unavailable or persisted scenario does not match generator"
           }
         }
       }

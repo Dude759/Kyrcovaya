@@ -103,6 +103,18 @@ export async function request<T>(
   }
 }
 export const api = {
+  forecastSimulator: () =>
+    request<{
+      status: "ready" | "not_calculated";
+      runId?: string;
+      forecast: Forecast | null;
+    }>("/operator/forecast/simulator"),
+  recalculateSimulator: () =>
+    request<{ status: "ready"; runId: string; forecast: Forecast }>(
+      "/operator/forecast/simulator",
+      "POST",
+      {},
+    ),
   forecastStatus: () =>
     request<{
       status: "insufficient_data";

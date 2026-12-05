@@ -195,7 +195,7 @@ export function forecastRoutes(pool: Database) {
       .status(501)
       .json({
         message:
-          "Offline replay: новый прогноз вычисляется Python pipeline и публикуется версионированным артефактом. Динамический inference не подключён.",
+          "Прогноз фактической сети недоступен. Динамический учебный расчёт доступен отдельно: POST /operator/forecast/simulator.",
       });
   });
   return router;

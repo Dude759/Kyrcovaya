@@ -1019,3 +1019,15 @@
     grid-column: 1/-1;
   }
 }
+.forecast-simulator {
+  border-bottom: 1px solid var(--border, #dde4de);
+  padding-bottom: 28px;
+  margin-bottom: 28px;
+}
+.forecast-simulator code {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+.forecast-simulator h2 {
+  margin-top: 0;
+}

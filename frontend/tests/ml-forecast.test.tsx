@@ -14,6 +14,10 @@ const bundle = JSON.parse(
   readFileSync("../backend/assets/demo-forecast.json", "utf8"),
 );
 beforeEach(() => {
+  vi.spyOn(api, "forecastSimulator").mockResolvedValue({
+    status: "not_calculated",
+    forecast: null,
+  });
   vi.spyOn(api, "forecastStatus").mockResolvedValue({
     status: "insufficient_data",
     readiness: "NEEDS_MORE_DATA",

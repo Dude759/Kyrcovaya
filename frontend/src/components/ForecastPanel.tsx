@@ -62,6 +62,8 @@ function ServerForecastPanel() {
   const status = actual.value;
   return (
     <section className="record-card forecast-container" aria-label="ML-прогноз">
+      <SimulatorForecastPanel />
+      <h3>Исторический эксперимент</h3>
       <div className="forecast-experiment-intro">
         <div>
           <span className="forecast-source-label">Учебный ML-эксперимент</span>
@@ -97,8 +99,8 @@ function ServerForecastPanel() {
         )}
       </div>
       <p className="forecast-provenance-note">
-        Качество на реальной сети не подтверждено. Новый расчёт на сервере не
-        запускается; исторический прогноз не управляет Grid Dispatch.
+        Качество на реальной сети не подтверждено. Исторический эксперимент
+        сохранён без изменений; ни один прогноз не управляет Grid Dispatch.
       </p>
       <section
         className="forecast-actual"
@@ -137,6 +139,96 @@ function ServerForecastPanel() {
           Проверить доступность прогноза
         </button>
       </section>
+    </section>
+  );
+}
+function SimulatorForecastPanel() {
+  const saved = useForecastRead(api.forecastSimulator);
+  const [calculated, setCalculated] = useState<Forecast | null>(null);
+  const action = useAction();
+  const forecast = calculated ?? saved.value?.forecast;
+  const now = useNow();
+  const stale =
+    forecast?.origin && now - Date.parse(forecast.origin) >= 3600000;
+  return (
+    <section
+      className="forecast-simulator"
+      aria-label="Динамический прогноз симулятора"
+      aria-busy={action.busy || saved.busy}
+    >
+      <div className="forecast-actual-heading">
+        <div>
+          <h2>Прогноз учебной сети</h2>
+          <p>RandomForest · 24 следующих часа</p>
+        </div>
+        <button
+          className="button"
+          disabled={action.busy || saved.busy}
+          onClick={() =>
+            void action.run(async () => {
+              const result = await api.recalculateSimulator();
+              setCalculated(result.forecast);
+            })
+          }
+        >
+          {action.busy ? "Рассчитываем прогноз…" : "Пересчитать прогноз"}
+        </button>
+      </div>
+      <p>
+        Источник: изолированный симулятор 8 станций; история за 14 суток. Это
+        учебный сценарий, не измерения текущих зарядок или фактической сети.
+      </p>
+      <ErrorMessage
+        message={action.error || (!calculated ? saved.error : "")}
+      />
+      {saved.busy && !forecast && (
+        <p role="status">Загрузка сохранённого расчёта…</p>
+      )}
+      {!forecast && !saved.busy && (
+        <p>
+          Нажмите «Пересчитать прогноз»: сервер подготовит закрытые часы
+          сценария и выполнит inference обученной модели.
+        </p>
+      )}
+      {saved.error && !forecast && (
+        <button className="button button--outline" onClick={saved.refresh}>
+          Повторить загрузку расчёта
+        </button>
+      )}
+      {action.error && forecast && (
+        <p role="status">
+          Показан предыдущий расчёт; его дата и значения сохранены.
+        </p>
+      )}
+      {stale && (
+        <p role="status">
+          Origin сохранённого расчёта относится к прошлому часу. Пересчитайте
+          для текущей границы часа.
+        </p>
+      )}
+      {forecast && (
+        <>
+          <LoadForecast forecast={forecast} networkLimit={0} />
+          {forecast.history && (
+            <p>
+              История: {forecast.history.hours} часов; полных{" "}
+              {forecast.history.complete}, неполных {forecast.history.partial},
+              пропусков {forecast.history.missing}. Подтверждённый простой:{" "}
+              {forecast.history.confirmedIdleHours} часов. Пропуски не
+              заменяются нулями.
+            </p>
+          )}
+          <p className="forecast-provenance-note">
+            Сценарий: {forecast.scenarioVersion} · входные данные:{" "}
+            <code>{forecast.inputHash}</code>
+          </p>
+        </>
+      )}
+      <p>
+        Модель обучена на synthetic. Качество этого сценария и фактической сети
+        отдельно не оценено; метрики исторического эксперимента ниже к текущему
+        расчёту не относятся.
+      </p>
     </section>
   );
 }
