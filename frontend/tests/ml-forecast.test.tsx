@@ -40,13 +40,10 @@ const show = (path = "/operator") =>
       <ForecastPanel forecast={null} networkLimit={0} />
     </MemoryRouter>,
   );
-it("actual insufficiency and explicit historical experiment are separate", async () => {
+it("actual insufficiency and automatically loaded historical experiment are separate", async () => {
   show();
   await screen.findByText("NEEDS_MORE_DATA · Недостаточно полных данных");
-  expect(api.forecastDemo).not.toHaveBeenCalled();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Открыть учебный ML-эксперимент" }),
-  );
+  expect(api.forecastDemo).toHaveBeenCalledTimes(1);
   await screen.findByText(/Synthetic · исторический replay/);
   expect(screen.getByText(/2026-05-02T00:00:00Z/)).toBeTruthy();
   expect(
@@ -63,7 +60,7 @@ it("historical replay survives page URL reload; source and time never become tod
   await screen.findByText(/Synthetic · исторический replay/);
   expect(screen.getByText(new RegExp(bundle.modelVersion))).toBeTruthy();
   expect(screen.getByText(/Origin: 2026-05-02/)).toBeTruthy();
-  expect(screen.getByText(/Устаревший для текущей сети/)).toBeTruthy();
+  expect(screen.getByText(/не прогноз на текущую дату/)).toBeTruthy();
   expect(
     screen.getByText(/Это покрытие данных, не процент точности/),
   ).toBeTruthy();
@@ -114,4 +111,103 @@ it("exports all historical UTC hours with model provenance and nullable baseline
   }
   expect(rows[1][7]).toBe("");
   expect(rows[24][0]).toBe("2026-05-03T00:00:00Z");
+});
+
+it("default analytics shows all 24 trained model points while actual is still loading", async () => {
+  let finish!: (value: Awaited<ReturnType<typeof api.forecastStatus>>) => void;
+  vi.mocked(api.forecastStatus).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  show();
+  await screen.findByRole("img", { name: /исторический synthetic/ });
+  expect(screen.getAllByRole("option")).toHaveLength(25);
+  expect(screen.getByText(bundle.modelVersion, { exact: false })).toBeTruthy();
+  expect(screen.getByText("53.528")).toBeTruthy();
+  expect(screen.getByText("75.716")).toBeTruthy();
+  expect(screen.getByText("Проверяем данные рабочей сети…")).toBeTruthy();
+  finish({
+    status: "insufficient_data",
+    readiness: "NEEDS_MORE_DATA",
+    source: "actual",
+    forecast: null,
+    reason: "Недостаточно истории имитатора",
+    quality: { completeStationHours: 0, stationHours: 912 },
+  });
+  await screen.findByText("NEEDS_MORE_DATA · Недостаточно полных данных");
+  expect(
+    screen.getByRole("region", { name: "Прогноз рабочей сети" }),
+  ).toBeTruthy();
+});
+
+it("actual API failure is visible and does not block or replace the synthetic model", async () => {
+  vi.mocked(api.forecastStatus).mockRejectedValue(
+    new Error("Рабочая сеть: сервер недоступен"),
+  );
+  show();
+  await screen.findByRole("img", { name: /исторический synthetic/ });
+  await screen.findByText("Рабочая сеть: сервер недоступен");
+  expect(screen.getByText("Статус рабочей сети недоступен")).toBeTruthy();
+  expect(
+    screen.queryByText("NEEDS_MORE_DATA · Недостаточно полных данных"),
+  ).toBeNull();
+  expect(screen.getByText(/Origin: 2026-05-02/)).toBeTruthy();
+});
+
+it("retries a failed default experiment without requiring an actual network refresh", async () => {
+  vi.mocked(api.forecastDemo).mockRejectedValueOnce(
+    new Error("Доверенный артефакт прогноза недоступен."),
+  );
+  show();
+  await screen.findByText("Доверенный артефакт прогноза недоступен.");
+  expect(
+    screen.queryByRole("img", { name: /Прогноз нагрузки на сутки/ }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Обновить учебный эксперимент" }),
+  );
+  await screen.findByRole("img", { name: /исторический synthetic/ });
+  expect(api.forecastDemo).toHaveBeenCalledTimes(2);
+  expect(api.forecastStatus).toHaveBeenCalledTimes(1);
+  expect(
+    screen.queryByText("Доверенный артефакт прогноза недоступен."),
+  ).toBeNull();
+  expect(
+    screen.getByText("NEEDS_MORE_DATA · Недостаточно полных данных"),
+  ).toBeTruthy();
+});
+
+it("failed refresh preserves the previously fetched experiment and its CSV provenance", async () => {
+  show();
+  await screen.findByRole("img", { name: /исторический synthetic/ });
+  vi.mocked(api.forecastDemo).mockRejectedValue(
+    new Error("Ответ сервера потерян"),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Обновить учебный эксперимент" }),
+  );
+  await screen.findByText("Ответ сервера потерян");
+  expect(
+    screen.getByText(/Отображён ранее загруженный исторический результат/),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("img", { name: /исторический synthetic/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Экспорт прогноза" })).toBeTruthy();
+  expect(screen.getByText(/Origin: 2026-05-02/)).toBeTruthy();
+});
+
+it("plain analytics URL restores the trained experiment after unmount and reload", async () => {
+  const first = show();
+  await screen.findByRole("img", { name: /исторический synthetic/ });
+  first.unmount();
+  show();
+  await screen.findByRole("img", { name: /исторический synthetic/ });
+  expect(api.forecastDemo).toHaveBeenCalledTimes(2);
+  expect(screen.getAllByRole("option")).toHaveLength(25);
+  expect(
+    screen.getByText("NEEDS_MORE_DATA · Недостаточно полных данных"),
+  ).toBeTruthy();
 });

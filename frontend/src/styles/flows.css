@@ -410,6 +410,46 @@
   padding: 20px 0 0;
   margin: 0;
 }
+.forecast-experiment-intro,
+.forecast-actual-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.forecast-experiment-intro > div {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.forecast-source-label {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+.forecast-experiment-intro p,
+.forecast-provenance-note,
+.forecast-actual p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.forecast-experiment-intro p {
+  margin: 6px 0 0;
+}
+.forecast-actual {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.forecast-actual-heading h3,
+.forecast-actual-heading p {
+  margin: 0;
+}
+.forecast-actual-heading p {
+  color: #77642f;
+  font-weight: 600;
+}
 .forecast-update {
   display: flex;
   justify-content: space-between;

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { useAction } from "../hooks/useAction";
 import { useNow } from "../hooks/useNow";
 import { api, apiMode } from "../services/api";
@@ -18,117 +17,126 @@ export function ForecastPanel(props: {
     <MockForecastPanel {...props} />
   );
 }
-function ServerForecastPanel() {
-  const [params, setParams] = useSearchParams();
-  const [status, setStatus] = useState<Awaited<
-      ReturnType<typeof api.forecastStatus>
-    > | null>(null),
-    [demo, setDemo] = useState<Forecast | null>(null),
-    [busy, setBusy] = useState(true),
-    [error, setError] = useState("");
-  async function load(includeDemo: boolean) {
-    setBusy(true);
-    setError("");
-    try {
-      setStatus(await api.forecastStatus());
-      if (includeDemo) setDemo((await api.forecastDemo()).forecast);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Прогноз недоступен");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const opened = params.get("forecast") === "demo";
+// Each protected read has its own lifecycle: unavailable actual data must not
+// prevent the saved experiment from loading, and neither response is a fallback.
+function useForecastRead<T>(read: () => Promise<T>) {
+  const [value, setValue] = useState<T | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    async function initialRead() {
-      try {
-        const nextStatus = await api.forecastStatus();
-        if (!cancelled) setStatus(nextStatus);
-        const nextDemo = opened ? (await api.forecastDemo()).forecast : null;
-        if (!cancelled) {
-          if (nextDemo) setDemo(nextDemo);
-          setError("");
-        }
-      } catch (e) {
+    void read()
+      .then((result) => {
+        if (!cancelled) setValue(result);
+      })
+      .catch((cause: unknown) => {
         if (!cancelled)
-          setError(e instanceof Error ? e.message : "Прогноз недоступен");
-      } finally {
+          setError(
+            cause instanceof Error ? cause.message : "Прогноз недоступен",
+          );
+      })
+      .finally(() => {
         if (!cancelled) setBusy(false);
-      }
-    }
-    void initialRead();
+      });
     return () => {
       cancelled = true;
     };
-  }, [opened]);
+  }, [read, revision]);
+  return {
+    value,
+    busy,
+    error,
+    refresh: () => {
+      setBusy(true);
+      setError("");
+      setRevision((n) => n + 1);
+    },
+  };
+}
+
+function ServerForecastPanel() {
+  const experiment = useForecastRead(api.forecastDemo);
+  const actual = useForecastRead(api.forecastStatus);
+  const demo = experiment.value?.forecast;
+  const status = actual.value;
   return (
-    <section
-      className="record-card forecast-container"
-      aria-label="ML-прогноз"
-      aria-busy={busy}
-    >
-      <h2>Прогноз нагрузки рабочей сети</h2>
-      <p role="status">
-        {busy
-          ? "Загрузка прогноза…"
-          : status
-            ? "NEEDS_MORE_DATA · Недостаточно полных данных"
-            : "Прогноз недоступен"}
-      </p>
-      {status && (
-        <>
-          <p>{status.reason}</p>
+    <section className="record-card forecast-container" aria-label="ML-прогноз">
+      <div className="forecast-experiment-intro">
+        <div>
+          <span className="forecast-source-label">Учебный ML-эксперимент</span>
           <p>
-            Полных станционных часов: {status.quality.completeStationHours} из{" "}
-            {status.quality.stationHours}. Достоверного прогноза рабочей сети
-            нет.
+            Сохранённый результат обученной RandomForest на синтетических
+            данных. Исторический replay, не прогноз на текущую дату.
           </p>
-        </>
-      )}
-      <ErrorMessage message={error} />
-      <div className="checkout-actions">
+        </div>
         <button
           className="button button--outline"
-          disabled={busy}
-          onClick={() => void load(opened)}
+          disabled={experiment.busy}
+          onClick={experiment.refresh}
+        >
+          {experiment.busy
+            ? "Загружаем эксперимент…"
+            : "Обновить учебный эксперимент"}
+        </button>
+      </div>
+      <div aria-busy={experiment.busy}>
+        <ErrorMessage message={experiment.error} />
+        {experiment.error && demo && (
+          <p className="forecast-warning" role="status">
+            Отображён ранее загруженный исторический результат. Повторный запрос
+            не удался; версия модели и даты сохранены.
+          </p>
+        )}
+        {experiment.busy && !demo && (
+          <p role="status">Загрузка исторического прогноза…</p>
+        )}
+        {demo && <LoadForecast forecast={demo} networkLimit={0} />}
+        {!demo && !experiment.busy && (
+          <p>Учебный эксперимент недоступен. Повторите запрос к серверу.</p>
+        )}
+      </div>
+      <p className="forecast-provenance-note">
+        Качество на реальной сети не подтверждено. Новый расчёт на сервере не
+        запускается; исторический прогноз не управляет Grid Dispatch.
+      </p>
+      <section
+        className="forecast-actual"
+        aria-label="Прогноз рабочей сети"
+        aria-busy={actual.busy}
+      >
+        <div className="forecast-actual-heading">
+          <h3>Прогноз рабочей сети</h3>
+          <p role="status">
+            {status
+              ? "NEEDS_MORE_DATA · Недостаточно полных данных"
+              : actual.busy
+                ? "Проверяем данные рабочей сети…"
+                : "Статус рабочей сети недоступен"}
+          </p>
+        </div>
+        {status && (
+          <>
+            <p>{status.reason}</p>
+            <p>
+              Полных станционных часов: {status.quality.completeStationHours} из{" "}
+              {status.quality.stationHours}. Достоверного прогноза рабочей сети
+              нет.
+            </p>
+          </>
+        )}
+        <ErrorMessage message={actual.error} />
+        {actual.error && status && (
+          <p>Показан предыдущий статус рабочей сети.</p>
+        )}
+        <button
+          className="button button--outline"
+          disabled={actual.busy}
+          onClick={actual.refresh}
         >
           Проверить доступность прогноза
         </button>
-        <button
-          className="button"
-          disabled={busy}
-          onClick={() => {
-            if (opened) void load(true);
-            else {
-              setBusy(true);
-              setError("");
-              setParams(
-                (p) => {
-                  p.set("forecast", "demo");
-                  return p;
-                },
-                { replace: true },
-              );
-            }
-          }}
-        >
-          Открыть учебный ML-эксперимент
-        </button>
-      </div>
-      <p>
-        Новый расчёт на сервере не запускается: доступен сохранённый
-        исторический replay Python-модели. Прогноз не управляет Grid Dispatch.
-      </p>
-      {demo && (
-        <>
-          <p className="forecast-warning" role="status">
-            Устаревший для текущей сети: это исторический synthetic эксперимент.
-            Качество на реальной сети не подтверждено.
-          </p>
-          <LoadForecast forecast={demo} networkLimit={0} />
-        </>
-      )}
+      </section>
     </section>
   );
 }
