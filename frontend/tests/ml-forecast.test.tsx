@@ -9,6 +9,7 @@ vi.mock("../src/services/api", async (importOriginal) => ({
 }));
 import { api } from "../src/services/api";
 import { ForecastPanel } from "../src/components/ForecastPanel";
+import * as format from "../src/utils/format";
 const bundle = JSON.parse(
   readFileSync("../backend/assets/demo-forecast.json", "utf8"),
 );
@@ -79,4 +80,38 @@ it("access or network errors are visible without invented forecast", async () =>
   expect(
     screen.getByText("NEEDS_MORE_DATA · Недостаточно полных данных"),
   ).toBeTruthy();
+});
+
+it("exports all historical UTC hours with model provenance and nullable baselines", async () => {
+  const exported = vi.spyOn(format, "downloadCsv").mockImplementation(() => {});
+  const example = structuredClone(bundle);
+  example.points[0].weeklyKw = null;
+  vi.mocked(api.forecastDemo).mockResolvedValue({
+    status: "ready",
+    historical: true,
+    staleForCurrentNetwork: true,
+    forecast: example,
+    warning: "Synthetic only",
+  });
+  show("/operator?forecast=demo");
+  await screen.findByText(/Synthetic · исторический replay/);
+  fireEvent.click(screen.getByRole("button", { name: "Экспорт прогноза" }));
+  const [filename, rows] = exported.mock.calls[0];
+  expect(filename).toBe("load-forecast.csv");
+  expect(rows).toHaveLength(25);
+  expect(rows[0]).toContain("Время (UTC)");
+  for (const [i, point] of example.points.entries()) {
+    expect(rows[i + 1]).toEqual([
+      point.time,
+      point.powerKw,
+      "synthetic",
+      example.origin,
+      example.modelVersion,
+      example.generatedAt,
+      point.lastKw ?? "",
+      point.weeklyKw ?? "",
+    ]);
+  }
+  expect(rows[1][7]).toBe("");
+  expect(rows[24][0]).toBe("2026-05-03T00:00:00Z");
 });

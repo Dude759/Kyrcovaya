@@ -136,6 +136,12 @@ it("unknown full load is not replaced by known subset or allocated power", async
   ).toBeTruthy();
   expect(screen.queryByText("Выручка")).toBeNull();
   expect(screen.queryByText(/Резерв 0 кВт/)).toBeNull();
+  expect(
+    screen.getByText(
+      /Бюджет учебной сети и подтверждения команд показаны в разделе/,
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Сетевой бюджет и резерв неизвестны/)).toBeNull();
 });
 it("missing interval chart is a gap, not a zero load point", async () => {
   show();

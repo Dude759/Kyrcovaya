@@ -66,14 +66,40 @@ export function LoadForecast({
         <button
           className="button button--outline"
           onClick={() =>
-            downloadCsv("load-forecast.csv", [
-              ["Время", "Прогноз,кВт", "Источник"],
-              ...points.map((p) => [
-                dateTime(p.time),
-                p.powerKw,
-                forecast.source,
-              ]),
-            ])
+            downloadCsv(
+              "load-forecast.csv",
+              experiment
+                ? [
+                    [
+                      "Время (UTC)",
+                      "Прогноз,кВт",
+                      "Источник",
+                      "Origin (UTC)",
+                      "Модель",
+                      "Расчёт (UTC)",
+                      "Last observation,кВт",
+                      "Weekly baseline,кВт",
+                    ],
+                    ...points.map((p) => [
+                      p.time,
+                      p.powerKw,
+                      forecast.source,
+                      forecast.origin ?? "",
+                      forecast.modelVersion ?? "",
+                      forecast.generatedAt,
+                      p.lastKw ?? "",
+                      p.weeklyKw ?? "",
+                    ]),
+                  ]
+                : [
+                    ["Время", "Прогноз,кВт", "Источник"],
+                    ...points.map((p) => [
+                      dateTime(p.time),
+                      p.powerKw,
+                      forecast.source,
+                    ]),
+                  ],
+            )
           }
         >
           Экспорт прогноза

@@ -128,6 +128,10 @@ it("shows simulator readings and unknown SOC without a fabricated battery percen
   expect(
     screen.getByText(/Реальная зарядная станция не подключена/),
   ).toBeTruthy();
+  expect(screen.getByText(/Реальная энергосистема не подключена/)).toBeTruthy();
+  expect(
+    screen.queryByText(/Управление энергосистемой не подключено/),
+  ).toBeNull();
 });
 it("starting remains explicitly unconfirmed and does not show active power", async () => {
   show({
