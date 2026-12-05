@@ -10,7 +10,8 @@ permissions:
   contents: read
 jobs:
   readiness:
-    runs-on: ubuntu-latest
+    # Python 3.14.5 is pinned by the trusted model manifest; available on 24.04.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: ml
@@ -30,7 +31,7 @@ jobs:
   model:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
